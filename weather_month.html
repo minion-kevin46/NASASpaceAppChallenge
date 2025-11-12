@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Прогноз на месяц — Погода</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#f8fafc; --card:#ffffff; --muted:#64748b; --accent:#3b82f6;
+      --glass: rgba(0,0,0,0.05);
+    }
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto; background:linear-gradient(180deg,#f8fafc 0%, #e2e8f0 100%); color:#1e293b; margin:0;}
+    .app{display:flex; min-height:100vh; gap:24px; padding:28px;}
+    .sidebar{width:260px; background:linear-gradient(180deg, rgba(255,255,255,0.8), rgba(255,255,255,0.4)); border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:18px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);}
+    .logo{display:flex; gap:10px; align-items:center}
+    .logo .dot{width:36px;height:36px;border-radius:50%;background:linear-gradient(45deg,#ff4d4d,#ffb86b);display:inline-flex;align-items:center;justify-content:center;color:#111;font-weight:700}
+    .nav{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+    .nav a{color:var(--muted); text-decoration:none; padding:8px 10px; border-radius:8px; transition: all 0.2s;}
+    .nav a:hover{background:rgba(59, 130, 246, 0.1); color:var(--accent);}
+    .nav a.active{background:var(--accent); color:#ffffff;}
+    .sidebar .download{margin-top:auto; padding:12px;border-radius:10px;background:linear-gradient(90deg, rgba(59, 130, 246, 0.1), rgba(59, 130, 246, 0.05)); color:var(--accent); font-size:14px; border: 1px solid rgba(59, 130, 246, 0.2);}
+    .main{flex:1; display:flex; flex-direction:column; gap:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0.7)); border-radius:16px; padding:18px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border: 1px solid rgba(0,0,0,0.05);}
+    .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+    .search{background:var(--card);padding:10px 14px;border-radius:12px;display:flex;align-items:center;gap:10px;width:520px}
+    .search input{background:transparent;border:0;outline:0;color:inherit;font-size:15px}
+    .panel{background:var(--card);padding:20px;border-radius:14px}
+    .panel h1{margin:0;font-size:20px}
+    .months{display:flex;gap:8px;margin-top:14px;margin-bottom:10px}
+    .months button{background:transparent;border:0;color:var(--muted);padding:8px 12px;border-radius:999px;cursor:pointer;transition:0.2s}
+    .months button.active{background:var(--glass);color:#e6eef8}
+    .calendar{margin-top:8px;border-radius:12px;overflow:hidden;box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border: 1px solid rgba(0,0,0,0.05);}
+    .weekdays{display:grid;grid-template-columns:repeat(7,1fr);background:linear-gradient(135deg, #f8fafc, #e2e8f0);padding:12px 8px;font-size:13px;color:var(--muted);font-weight:600;text-align:center;border-bottom: 1px solid rgba(0,0,0,0.1);}
+    .days{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:rgba(0,0,0,0.05);padding:1px;}
+    .day{background:white;padding:12px 8px;min-height:100px;display:flex;flex-direction:column;justify-content:space-between;transition:all 0.3s ease;position:relative;border: 1px solid rgba(0,0,0,0.05);}
+    .day:hover{background:linear-gradient(135deg, #f0f9ff, #e0f2fe);transform:translateY(-2px);box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);z-index: 10;}
+    .day.dim{opacity:0.4;background:#f8fafc;}
+    .day .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+    .date{font-weight:600;font-size:14px;color:#1e293b;}
+    .icon{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(59, 130, 246, 0.1);}
+    .temps{display:flex;flex-direction:column;align-items:center;font-size:12px;gap:2px;}
+    .hi{font-weight:700;font-size:16px;color:#1e293b;}
+    .lo{color:var(--muted);font-size:12px;}
+    .weather-type{font-size:10px;color:var(--muted);text-align:center;margin-top:4px;padding:2px 6px;background:rgba(59, 130, 246, 0.1);border-radius:4px;text-transform:capitalize;}
+    
+    /* Weather type colors */
+    .day.sun .icon{background:linear-gradient(135deg, #fef3c7, #fde68a);}
+    .day.cloud .icon{background:linear-gradient(135deg, #e5e7eb, #d1d5db);}
+    .day.rain .icon{background:linear-gradient(135deg, #dbeafe, #bfdbfe);}
+    
+    .day.sun .weather-type{background:linear-gradient(135deg, #fef3c7, #fde68a);color:#92400e;}
+    .day.cloud .weather-type{background:linear-gradient(135deg, #e5e7eb, #d1d5db);color:#374151;}
+    .day.rain .weather-type{background:linear-gradient(135deg, #dbeafe, #bfdbfe);color:#1e40af;}
+    @media (max-width:1100px){.sidebar{display:none}.app{padding:16px}}
+    @media (max-width:800px){.search{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot">A</span> <div>Погода</div></div>
+      <nav class="nav">
+        <a href="Weather application.html">Главная</a>
+        <a href="UV_Index.html">УФ‑индекс</a>
+        <a href="pollen.html">Пыльца</a>
+        <a class="active" href="weather_month.html">Прогноз на месяц</a>
+        <a href="the_weather_for_10days.html">На 10 дней</a>
+        <a href="global_warming.html">Глобальное потепление</a>
+      </nav>
+      <button id="download-btn" style="width:100%;padding:12px;border-radius:10px;border:0;background:linear-gradient(90deg,#ff7a5a,#ffb86b);color:#111;font-weight:700;cursor:pointer;transition:all 0.3s ease">Скачать приложение</button>
+    </aside>
+
+    <main class="main">
+      <div class="card">
+        <div class="topbar">
+          <div class="search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <input placeholder="Шымкент" />
+          </div>
+          <div style="display:flex;gap:12px;align-items:center">
+            <button style="background:transparent;border:0;color:var(--muted);cursor:pointer">В избранное</button>
+            <div style="width:36px;height:36px;border-radius:50%;background:var(--card)"></div>
+          </div>
+        </div>
+
+        <section class="panel">
+        <h1>Погода в Шымкенте на месяц</h1>
+        <div class="months" id="months">
+          <button class="active">30 дней</button>
+          <button>Янв</button>
+          <button>Февр</button>
+          <button>Март</button>
+          <button>Апр</button>
+          <button>Май</button>
+          <button>Июн</button>
+          <button>Июл</button>
+        </div>
+
+        <div class="calendar">
+          <div class="weekdays">
+            <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div style="color:var(--accent)">Сб</div><div style="color:var(--accent)">Вс</div>
+          </div>
+          <div class="days" id="days"></div>
+        </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const daysContainer = document.getElementById('days');
+    const monthsButtons = document.querySelectorAll('#months button');
+    const navLinks = document.querySelectorAll('.nav a');
+
+    // icons
+    function Icon(type){
+      if(type==='sun') return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`;
+      if(type==='cloud') return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M20 17.5A4.5 4.5 0 0 0 15.5 13H14a4 4 0 0 0-7.9 0A3.5 3.5 0 0 0 6 20.5h14z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      if(type==='rain') return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M20 16.5A4.5 4.5 0 0 0 15.5 12H14a4 4 0 0 0-7.9 0A3.5 3.5 0 0 0 6 19.5h14z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 21v2M12 21v2M16 21v2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+      return '';
+    }
+    
+    // Weather type names
+    function getWeatherTypeName(type) {
+      const types = {
+        'sun': 'Солнечно',
+        'cloud': 'Облачно', 
+        'rain': 'Дождь'
+      };
+      return types[type] || type;
+    }
+
+    function sample(i){
+      const t = 18 + Math.round(6*Math.sin(i/3) + (i%3));
+      const low = t - (4 + (i%2));
+      const types = ['sun','cloud','rain'];
+      const type = types[(i+2)%3];
+      return {day:i,hi:t,lo:low,type};
+    }
+
+    function renderDays(){
+      daysContainer.innerHTML = '';
+      const startWeekday = 2;
+      for(let i=0;i<startWeekday;i++){
+        const blank = document.createElement('div'); blank.className='day dim'; daysContainer.appendChild(blank);
+      }
+      for(let d=1; d<=30; d++){
+        const data = sample(d);
+        const el = document.createElement('div'); 
+        el.className=`day ${data.type}`;
+        el.innerHTML = `
+          <div class="top">
+            <div class="date">${data.day}</div>
+            <div class="icon">${Icon(data.type)}</div>
+          </div>
+          <div class="temps">
+            <div class="hi">+${data.hi}°</div>
+            <div class="lo">+${data.lo}°</div>
+          </div>
+          <div class="weather-type">${getWeatherTypeName(data.type)}</div>
+        `;
+        daysContainer.appendChild(el);
+      }
+      
+      // Add weekend styling
+      const nodes = daysContainer.children;
+      for(let i=0;i<nodes.length;i++){
+        const col = i%7;
+        if(col===5||col===6){
+          nodes[i].style.borderLeft = '3px solid #3b82f6';
+          nodes[i].style.background = 'linear-gradient(135deg, #f0f9ff, #e0f2fe)';
+        }
+      }
+    }
+    renderDays();
+
+    // Click events for months
+    monthsButtons.forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        monthsButtons.forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        renderDays();
+      });
+    });
+
+    // Click events for sidebar
+    navLinks.forEach(link=>{
+      link.addEventListener('click',()=>{
+        navLinks.forEach(l=>l.classList.remove('active'));
+        link.classList.add('active');
+      });
+    });
+
+    // Add click events for calendar days
+    document.addEventListener('click', function(e) {
+      if (e.target.closest('.day') && !e.target.closest('.day').classList.contains('dim')) {
+        const day = e.target.closest('.day');
+        const date = day.querySelector('.date').textContent;
+        const weatherType = day.querySelector('.weather-type').textContent;
+        const hi = day.querySelector('.hi').textContent;
+        const lo = day.querySelector('.lo').textContent;
+        
+        showDayDetails(date, weatherType, hi, lo);
+      }
+    });
+
+    // Function to show day details
+    function showDayDetails(date, weatherType, hi, lo) {
+      const modal = document.createElement('div');
+      modal.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0,0,0,0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        animation: fadeIn 0.3s ease-out;
+      `;
+      
+      modal.innerHTML = `
+        <div style="
+          background: white;
+          padding: 24px;
+          border-radius: 16px;
+          max-width: 400px;
+          width: 90%;
+          text-align: center;
+          animation: slideUp 0.3s ease-out;
+          box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);
+        ">
+          <h3 style="margin: 0 0 16px 0; font-size: 20px; color: #1e293b;">${date} число</h3>
+          <div style="font-size: 48px; margin-bottom: 16px;">${getWeatherEmoji(weatherType)}</div>
+          <div style="font-size: 18px; color: #64748b; margin-bottom: 16px;">${weatherType}</div>
+          <div style="display: flex; justify-content: center; gap: 24px; margin-bottom: 20px;">
+            <div style="text-align: center;">
+              <div style="font-size: 14px; color: #64748b; margin-bottom: 4px;">Максимум</div>
+              <div style="font-size: 24px; font-weight: 700; color: #1e293b;">${hi}</div>
+            </div>
+            <div style="text-align: center;">
+              <div style="font-size: 14px; color: #64748b; margin-bottom: 4px;">Минимум</div>
+              <div style="font-size: 24px; font-weight: 700; color: #1e293b;">${lo}</div>
+            </div>
+          </div>
+          <button onclick="this.parentElement.parentElement.remove()" style="
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+          ">Закрыть</button>
+        </div>
+      `;
+      
+      document.body.appendChild(modal);
+      
+      modal.addEventListener('click', function(e) {
+        if (e.target === modal) {
+          modal.remove();
+        }
+      });
+    }
+
+    // Function to get weather emoji
+    function getWeatherEmoji(weatherType) {
+      const emojis = {
+        'Солнечно': '☀️',
+        'Облачно': '☁️',
+        'Дождь': '🌧️'
+      };
+      return emojis[weatherType] || '🌤️';
+    }
+    // Модальное окно для скачивания приложения
+    const downloadBtn = document.getElementById('download-btn');
+    const modal = document.createElement('div');
+    modal.id = 'download-modal';
+    modal.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(8px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 10000;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    `;
+
+    modal.innerHTML = `
+      <div style="
+        background: linear-gradient(135deg, rgba(255,255,255,0.95), rgba(255,255,255,0.9));
+        border-radius: 24px;
+        padding: 40px;
+        max-width: 500px;
+        width: 90%;
+        text-align: center;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        border: 1px solid rgba(255,255,255,0.3);
+        backdrop-filter: blur(20px);
+        transform: scale(0.8);
+        transition: transform 0.3s ease;
+        position: relative;
+        overflow: hidden;
+      ">
+        <div style="
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 4px;
+          background: linear-gradient(90deg, #ff7a5a, #ffb86b);
+          border-radius: 24px 24px 0 0;
+        "></div>
+        
+        <div style="
+          font-size: 64px;
+          margin-bottom: 20px;
+          animation: bounce 2s infinite;
+        ">🚀</div>
+        
+        <h2 style="
+          margin: 0 0 16px 0;
+          font-size: 28px;
+          font-weight: 700;
+          color: #1e293b;
+          background: linear-gradient(135deg, #ff7a5a, #ffb86b);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
+        ">Приложение в разработке</h2>
+        
+        <p style="
+          margin: 0 0 24px 0;
+          font-size: 16px;
+          color: #64748b;
+          line-height: 1.6;
+        ">Мы работаем над созданием мобильного приложения для максимального удобства. Скоро вы сможете скачать его в App Store и Google Play!</p>
+        
+        <div style="
+          background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(147, 51, 234, 0.1));
+          border-radius: 16px;
+          padding: 20px;
+          margin: 24px 0;
+          border: 1px solid rgba(59, 130, 246, 0.2);
+        ">
+          <h3 style="
+            margin: 0 0 12px 0;
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e293b;
+          ">🎯 Что вас ждет:</h3>
+          <ul style="
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            text-align: left;
+            color: #64748b;
+            font-size: 14px;
+            line-height: 1.8;
+          ">
+            <li style="margin-bottom: 8px;">📱 Уведомления о погоде</li>
+            <li style="margin-bottom: 8px;">🌡️ Виджеты на главный экран</li>
+            <li style="margin-bottom: 8px;">📍 Геолокация и автообновление</li>
+            <li style="margin-bottom: 8px;">🌙 Темная тема</li>
+            <li>⚡ Быстрая работа офлайн</li>
+          </ul>
+        </div>
+        
+        <div style="display: flex; gap: 12px; justify-content: center; margin-top: 24px;">
+          <button id="notify-btn" style="
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+          ">Уведомить о выходе</button>
+          <button id="close-modal-btn" style="
+            background: transparent;
+            color: #64748b;
+            border: 2px solid #e2e8f0;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+          ">Понятно</button>
+        </div>
+      </div>
+    `;
+
+    // Добавляем CSS анимации
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes bounce {
+        0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+        40% { transform: translateY(-10px); }
+        60% { transform: translateY(-5px); }
+      }
+      
+      #download-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(255, 122, 90, 0.4);
+      }
+      
+      #notify-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4);
+      }
+      
+      #close-modal-btn:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        transform: translateY(-2px);
+      }
+    `;
+    document.head.appendChild(style);
+    document.body.appendChild(modal);
+
+    // Обработчики событий
+    downloadBtn.addEventListener('click', function() {
+      modal.style.display = 'flex';
+      setTimeout(() => {
+        modal.style.opacity = '1';
+        modal.querySelector('div').style.transform = 'scale(1)';
+      }, 10);
+    });
+
+    document.getElementById('close-modal-btn').addEventListener('click', function() {
+      modal.style.opacity = '0';
+      modal.querySelector('div').style.transform = 'scale(0.8)';
+      setTimeout(() => {
+        modal.style.display = 'none';
+      }, 300);
+    });
+
+    document.getElementById('notify-btn').addEventListener('click', function() {
+      // Показываем уведомление о подписке
+      const notification = document.createElement('div');
+      notification.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+        padding: 16px 24px;
+        border-radius: 12px;
+        font-weight: 600;
+        z-index: 10001;
+        box-shadow: 0 8px 25px rgba(16, 185, 129, 0.3);
+        transform: translateX(100%);
+        transition: transform 0.3s ease;
+      `;
+      notification.textContent = '✅ Спасибо! Мы уведомим вас о выходе приложения';
+      document.body.appendChild(notification);
+      
+      setTimeout(() => {
+        notification.style.transform = 'translateX(0)';
+      }, 100);
+      
+      setTimeout(() => {
+        notification.style.transform = 'translateX(100%)';
+        setTimeout(() => notification.remove(), 300);
+      }, 3000);
+      
+      // Закрываем модальное окно
+      modal.style.opacity = '0';
+      modal.querySelector('div').style.transform = 'scale(0.8)';
+      setTimeout(() => {
+        modal.style.display = 'none';
+      }, 300);
+    });
+
+    // Закрытие по клику на фон
+    modal.addEventListener('click', function(e) {
+      if (e.target === modal) {
+        modal.style.opacity = '0';
+        modal.querySelector('div').style.transform = 'scale(0.8)';
+        setTimeout(() => {
+          modal.style.display = 'none';
+        }, 300);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Пыльца — Погода</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#f8fafc; --card:#ffffff; --muted:#64748b; --accent:#3b82f6;
+      --glass: rgba(255,255,255,0.1); --glass-strong: rgba(255,255,255,0.2);
+      --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      --gradient-pollen: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+      --gradient-green: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      --shadow-soft: 0 8px 32px rgba(0,0,0,0.1);
+      --shadow-strong: 0 16px 48px rgba(0,0,0,0.15);
+    }
+    *{box-sizing:border-box; margin:0; padding:0;}
+    body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto; background:linear-gradient(180deg,#f8fafc 0%, #e2e8f0 100%); color:#1e293b; margin:0; overflow-x:hidden;}
+    .app{display:flex; min-height:100vh; gap:24px; padding:28px;}
+    .sidebar{width:260px; background:linear-gradient(180deg, rgba(255,255,255,0.8), rgba(255,255,255,0.4)); border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:18px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);}
+    .logo{display:flex; gap:10px; align-items:center}
+    .logo .dot{width:36px;height:36px;border-radius:50%;background:linear-gradient(45deg,#ff4d4d,#ffb86b);display:inline-flex;align-items:center;justify-content:center;color:#111;font-weight:700}
+    .nav{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+    .nav a{color:var(--muted); text-decoration:none; padding:8px 10px; border-radius:8px; transition: all 0.2s;}
+    .nav a:hover{background:rgba(59, 130, 246, 0.1); color:var(--accent);}
+    .nav a.active{background:var(--accent); color:#ffffff;}
+    .sidebar .download{margin-top:auto; padding:12px;border-radius:10px;background:linear-gradient(90deg, rgba(59, 130, 246, 0.1), rgba(59, 130, 246, 0.05)); color:var(--accent); font-size:14px; border: 1px solid rgba(59, 130, 246, 0.2);}
+    .main{flex:1; display:flex; flex-direction:column; gap:24px}
+    
+    /* Enhanced Card Styles */
+    .card{background:linear-gradient(135deg, rgba(255,255,255,0.95), rgba(255,255,255,0.8)); border-radius:20px; padding:24px; box-shadow: var(--shadow-soft); border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(20px); position:relative; overflow:hidden;}
+    .card::before{content:''; position:absolute; top:0; left:0; right:0; height:4px; background:var(--gradient-primary); border-radius:20px 20px 0 0;}
+    .card:hover{transform:translateY(-2px); box-shadow: var(--shadow-strong); transition:all 0.3s ease;}
+    
+    .glass { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius:16px; border: 1px solid rgba(255,255,255,0.2); }
+    
+    /* Enhanced Pollen Styles */
+    .pollen-status { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+    .status-indicator { width: 16px; height: 16px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2); animation: pulse 2s infinite; }
+    .status-indicator.low { background: linear-gradient(135deg, #10b981, #34d399); }
+    .status-indicator.medium { background: linear-gradient(135deg, #f59e0b, #fbbf24); }
+    .status-indicator.high { background: linear-gradient(135deg, #ef4444, #f87171); }
+    
+    .pollen-types { display: flex; gap: 12px; flex-wrap: wrap; margin: 20px 0; }
+    .pollen-type { padding: 12px 20px; border-radius: 25px; background: rgba(255,255,255,0.1); color: var(--muted); cursor: pointer; transition: all 0.3s ease; border: 2px solid transparent; font-weight: 500; position: relative; overflow: hidden; }
+    .pollen-type::before{content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:var(--gradient-pollen); opacity:0; transition:opacity 0.3s ease; pointer-events:none;}
+    .pollen-type:hover { background: rgba(255,255,255,0.2); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .pollen-type.active { background: var(--gradient-pollen); color: white; border-color: transparent; box-shadow: 0 4px 12px rgba(240, 147, 251, 0.3); }
+    .pollen-type.active::before{opacity:1;}
+    
+    /* Enhanced Chart Container */
+    .chart-container { height: 160px; background: rgba(255,255,255,0.1); border-radius: 16px; padding: 20px; margin-top: 16px; position: relative; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2); }
+    .chart-container::before{content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:linear-gradient(135deg, rgba(240, 147, 251, 0.05), rgba(245, 87, 108, 0.05)); border-radius:16px; pointer-events:none;}
+    .chart-bar { height: 100%; display: flex; align-items: end; gap: 8px; position: relative; z-index: 1; }
+    .bar { flex: 1; background: linear-gradient(to top, #10b981, #34d399); border-radius: 4px 4px 0 0; min-height: 8px; position: relative; transition: all 0.3s ease; cursor: pointer; }
+    .bar::before{content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:linear-gradient(to top, rgba(255,255,255,0.2), transparent); border-radius:4px 4px 0 0; opacity:0; transition:opacity 0.3s ease;}
+    .bar:hover{transform:scaleY(1.05); box-shadow:0 4px 12px rgba(16, 185, 129, 0.3);}
+    .bar:hover::before{opacity:1;}
+    .bar.medium { background: linear-gradient(to top, #f59e0b, #fbbf24); }
+    .bar.medium:hover{box-shadow:0 4px 12px rgba(245, 158, 11, 0.3);}
+    .bar.high { background: linear-gradient(to top, #ef4444, #f87171); }
+    .bar.high:hover{box-shadow:0 4px 12px rgba(239, 68, 68, 0.3);}
+    
+    /* Chart Labels */
+    .chart-labels{display:flex; justify-content:space-between; margin-top:8px; font-size:12px; color:var(--muted); font-weight:500;}
+    
+    /* Enhanced Forecast Days */
+    .forecast-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-top: 24px; }
+    .forecast-day { background: rgba(255,255,255,0.1); padding: 20px; border-radius: 16px; text-align: center; transition: all 0.3s ease; position: relative; overflow: hidden; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2); }
+    .forecast-day::before{content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:var(--gradient-green); opacity:0; transition:opacity 0.3s ease; pointer-events:none;}
+    .forecast-day:hover{transform:translateY(-4px); box-shadow:0 8px 24px rgba(0,0,0,0.1);}
+    .forecast-day:hover::before{opacity:0.1;}
+    .forecast-day h4 { font-size: 14px; margin-bottom: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .forecast-day .level { font-size: 20px; font-weight: 700; margin-bottom: 8px; position: relative; z-index: 1; }
+    .forecast-day .level.low { color: #10b981; }
+    .forecast-day .level.medium { color: #f59e0b; }
+    .forecast-day .level.high { color: #ef4444; }
+    .forecast-day .level-value { font-size: 12px; color: var(--muted); font-weight: 500; position: relative; z-index: 1; }
+    
+    /* Enhanced Tips Section */
+    .tips { background: rgba(255,255,255,0.1); padding: 24px; border-radius: 16px; margin-top: 24px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2); position: relative; overflow: hidden; }
+    .tips::before{content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:linear-gradient(135deg, rgba(79, 172, 254, 0.05), rgba(0, 242, 254, 0.05)); pointer-events:none;}
+    .tips h3 { margin-bottom: 20px; color: #1e293b; font-size: 20px; font-weight: 700; position: relative; z-index: 1; }
+    .tip-item { display: flex; align-items: start; gap: 16px; margin-bottom: 16px; position: relative; z-index: 1; }
+    .tip-icon { width: 32px; height: 32px; border-radius: 50%; background: var(--gradient-green); display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 4px 12px rgba(79, 172, 254, 0.3); }
+    
+    /* Enhanced Feeling Selector */
+    .feeling-selector { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
+    .feeling-btn { width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,0.1); border: 3px solid transparent; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center; font-size: 20px; backdrop-filter: blur(10px); position: relative; overflow: hidden; }
+    .feeling-btn::before{content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:var(--gradient-pollen); opacity:0; transition:opacity 0.3s ease; pointer-events:none;}
+    .feeling-btn:hover { background: rgba(255,255,255,0.2); transform: scale(1.1); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .feeling-btn:hover::before{opacity:0.1;}
+    .feeling-btn.selected { border-color: var(--accent); background: rgba(59, 130, 246, 0.1); box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
+    .feeling-btn.selected::before{opacity:0.2;}
+    
+    /* Animations */
+    @keyframes pulse{0%, 100%{box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);} 50%{box-shadow: 0 0 0 8px rgba(16, 185, 129, 0.1);}}
+    @keyframes fadeIn{from{opacity:0; transform:translateY(20px);} to{opacity:1; transform:translateY(0);}}
+    @keyframes slideInLeft{from{opacity:0; transform:translateX(-30px);} to{opacity:1; transform:translateX(0);}}
+    @keyframes slideInRight{from{opacity:0; transform:translateX(30px);} to{opacity:1; transform:translateX(0);}}
+    
+    .fade-in{animation:fadeIn 0.6s ease-out;}
+    .slide-in-left{animation:slideInLeft 0.6s ease-out;}
+    .slide-in-right{animation:slideInRight 0.6s ease-out;}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot">A</span> <div>Погода</div></div>
+      <nav class="nav">
+        <a href="Weather application.html">Главная</a>
+        <a href="UV_Index.html">УФ‑индекс</a>
+        <a class="active" href="pollen.html">Пыльца</a>
+        <a href="weather_month.html">Прогноз на месяц</a>
+        <a href="the_weather_for_10days.html">На 10 дней</a>
+        <a href="global_warming.html">Глобальное потепление</a>
+      </nav>
+      <button id="download-btn" style="width:100%;padding:12px;border-radius:10px;border:0;background:linear-gradient(90deg,#ff7a5a,#ffb86b);color:#111;font-weight:700;cursor:pointer;transition:all 0.3s ease">Скачать приложение</button>
+    </aside>
+
+    <main class="main">
+      <!-- Заголовок и статус -->
+      <div class="card fade-in">
+        <div class="pollen-status">
+          <div class="status-indicator low"></div>
+          <h2 style="margin: 0; font-size: 28px; font-weight: 700; background: var(--gradient-pollen); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">🌸 Активность пыльцы в Шымкенте</h2>
+        </div>
+        <p style="color: var(--muted); margin: 0; font-size: 16px; font-weight: 500;">Сегодня и завтра риск аллергии на пыльцу минимален</p>
+      </div>
+
+    
+
+      <!-- График активности -->
+      <div class="card slide-in-right">
+        <h3 style="margin: 0 0 20px 0; font-size: 20px; font-weight: 700; color: #1e293b;">📊 График активности (7 дней)</h3>
+        <div class="chart-container">
+          <div class="chart-bar" id="pollenChart">
+            <div class="bar low" style="height: 15%;" title="Пн: Низкая (1.2)"></div>
+            <div class="bar low" style="height: 25%;" title="Вт: Низкая (2.1)"></div>
+            <div class="bar medium" style="height: 65%;" title="Ср: Средняя (4.8)"></div>
+            <div class="bar medium" style="height: 55%;" title="Чт: Средняя (4.2)"></div>
+            <div class="bar low" style="height: 35%;" title="Пт: Низкая (2.8)"></div>
+            <div class="bar low" style="height: 20%;" title="Сб: Низкая (1.5)"></div>
+            <div class="bar low" style="height: 10%;" title="Вс: Низкая (0.8)"></div>
+          </div>
+          <div class="chart-labels">
+            <span>Пн</span>
+            <span>Вт</span>
+            <span>Ср</span>
+            <span>Чт</span>
+            <span>Пт</span>
+            <span>Сб</span>
+            <span>Вс</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Прогноз на неделю -->
+      <div class="card fade-in">
+        <h3 style="margin: 0 0 20px 0; font-size: 20px; font-weight: 700; color: #1e293b;">📅 Прогноз на неделю</h3>
+        <div class="forecast-days">
+          <div class="forecast-day">
+            <h4>Сегодня</h4>
+            <div class="level low">Низкая</div>
+            <div class="level-value">1.2</div>
+          </div>
+          <div class="forecast-day">
+            <h4>Завтра</h4>
+            <div class="level low">Низкая</div>
+            <div class="level-value">2.1</div>
+          </div>
+          <div class="forecast-day">
+            <h4>Среда</h4>
+            <div class="level medium">Средняя</div>
+            <div class="level-value">4.8</div>
+          </div>
+          <div class="forecast-day">
+            <h4>Четверг</h4>
+            <div class="level medium">Средняя</div>
+            <div class="level-value">4.2</div>
+          </div>
+          <div class="forecast-day">
+            <h4>Пятница</h4>
+            <div class="level low">Низкая</div>
+            <div class="level-value">2.8</div>
+          </div>
+          <div class="forecast-day">
+            <h4>Суббота</h4>
+            <div class="level low">Низкая</div>
+            <div class="level-value">1.5</div>
+          </div>
+          <div class="forecast-day">
+            <h4>Воскресенье</h4>
+            <div class="level low">Низкая</div>
+            <div class="level-value">0.8</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Рекомендации -->
+      <div class="card slide-in-left">
+        <div class="tips">
+          <h3>💡 Рекомендации для аллергиков</h3>
+          <div class="tip-item">
+            <div class="tip-icon">🌅</div>
+            <div>
+              <strong style="color: #1e293b; font-size: 16px;">Утренние прогулки</strong><br>
+              <span style="color: var(--muted); font-size: 14px; line-height: 1.5;">Лучшее время для прогулок — раннее утро, когда пыльца ещё не поднялась</span>
+            </div>
+          </div>
+          <div class="tip-item">
+            <div class="tip-icon">🏠</div>
+            <div>
+              <strong style="color: #1e293b; font-size: 16px;">Домашняя защита</strong><br>
+              <span style="color: var(--muted); font-size: 14px; line-height: 1.5;">Закрывайте окна в жаркие дни и используйте очистители воздуха</span>
+            </div>
+          </div>
+          <div class="tip-item">
+            <div class="tip-icon">👕</div>
+            <div>
+              <strong style="color: #1e293b; font-size: 16px;">Одежда</strong><br>
+              <span style="color: var(--muted); font-size: 14px; line-height: 1.5;">Носите солнцезащитные очки и головные уборы на улице</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Обратная связь -->
+      <div class="card slide-in-right">
+        <div style="text-align: center;">
+          <h3 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 700; color: #1e293b;">😊 Как вы себя чувствуете сегодня?</h3>
+          <p style="color: var(--muted); margin: 0 0 20px 0; font-size: 16px; font-weight: 500;">Помогите нам улучшить прогнозы</p>
+          <div class="feeling-selector">
+            <button class="feeling-btn" data-feeling="good" title="Хорошо">😊</button>
+            <button class="feeling-btn" data-feeling="okay" title="Нормально">😐</button>
+            <button class="feeling-btn" data-feeling="bad" title="Плохо">😢</button>
+          </div>
+        </div>
+
+        <!-- Контейнер для рекомендаций по пыльце -->
+        <div id="pollen-recommendations"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // Интерактивность для типов пыльцы
+    document.querySelectorAll('.pollen-type').forEach(button => {
+      button.addEventListener('click', function() {
+        // Убираем активный класс у всех кнопок
+        document.querySelectorAll('.pollen-type').forEach(btn => btn.classList.remove('active'));
+        // Добавляем активный класс к нажатой кнопке
+        this.classList.add('active');
+        
+        // Здесь можно добавить логику фильтрации данных по типу пыльцы
+        const type = this.dataset.type;
+        console.log('Выбран тип пыльцы:', type);
+      });
+    });
+
+    // Интерактивность для выбора самочувствия
+    document.querySelectorAll('.feeling-btn').forEach(button => {
+      button.addEventListener('click', function() {
+        // Убираем выбранный класс у всех кнопок
+        document.querySelectorAll('.feeling-btn').forEach(btn => btn.classList.remove('selected'));
+        // Добавляем выбранный класс к нажатой кнопке
+        this.classList.add('selected');
+        
+        const feeling = this.dataset.feeling;
+        console.log('Выбрано самочувствие:', feeling);
+        
+        // Показываем уведомление
+        showNotification('Спасибо за обратную связь! Ваши данные помогут улучшить прогнозы.');
+      });
+    });
+
+    // Функция для показа уведомлений
+    function showNotification(message) {
+      const notification = document.createElement('div');
+      notification.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: var(--accent);
+        color: #111;
+        padding: 12px 20px;
+        border-radius: 8px;
+        font-weight: 600;
+        z-index: 1000;
+        animation: slideIn 0.3s ease-out;
+      `;
+      notification.textContent = message;
+      
+      // Добавляем CSS анимацию
+      const style = document.createElement('style');
+      style.textContent = `
+        @keyframes slideIn {
+          from { transform: translateX(100%); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+      `;
+      document.head.appendChild(style);
+      
+      document.body.appendChild(notification);
+      
+      // Удаляем уведомление через 3 секунды
+      setTimeout(() => {
+        notification.remove();
+        style.remove();
+      }, 3000);
+    }
+
+    // Анимация для графика при загрузке
+    window.addEventListener('load', function() {
+      const bars = document.querySelectorAll('.bar');
+      bars.forEach((bar, index) => {
+        const originalHeight = bar.style.height;
+        bar.style.height = '0%';
+        setTimeout(() => {
+          bar.style.transition = 'height 0.8s ease-out';
+          bar.style.height = originalHeight;
+        }, index * 150);
+      });
+      
+      // Анимация появления элементов
+      const elements = document.querySelectorAll('.fade-in, .slide-in-left, .slide-in-right');
+      elements.forEach((element, index) => {
+        setTimeout(() => {
+          element.style.opacity = '1';
+          element.style.transform = 'translateY(0) translateX(0)';
+        }, index * 200);
+      });
+    });
+
+    // Добавляем hover эффекты для карточек прогноза
+    document.querySelectorAll('.forecast-day').forEach(day => {
+      day.addEventListener('mouseenter', function() {
+        this.style.transform = 'translateY(-2px)';
+        this.style.transition = 'transform 0.2s ease';
+      });
+      
+      day.addEventListener('mouseleave', function() {
+        this.style.transform = 'translateY(0)';
+      });
+    });
+
+    // OpenAI API для получения рекомендаций по пыльце
+    async function getPollenRecommendations(pollenLevel, activeTypes) {
+      try {
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer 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'
+          },
+          body: JSON.stringify({
+            model: 'gpt-3.5-turbo',
+            messages: [{
+              role: 'user',
+              content: `Дай рекомендации для аллергиков в Шымкенте. Уровень пыльцы: ${pollenLevel}, активные аллергены: ${activeTypes.join(', ')}. Включи советы по защите, лекарствам, времени выхода на улицу и домашним мерам. Максимум 4 пункта, каждый не более 30 слов.`
+            }],
+            max_tokens: 300,
+            temperature: 0.7
+          })
+        });
+        
+        const data = await response.json();
+        return data.choices[0].message.content;
+      } catch (error) {
+        console.error('Ошибка получения рекомендаций по пыльце:', error);
+        return 'Используйте антигистаминные препараты, закрывайте окна и избегайте прогулок в ветреную погоду.';
+      }
+    }
+
+    // Функция для отображения рекомендаций по пыльце
+    function displayPollenRecommendations(recommendations) {
+      const recommendationsContainer = document.getElementById('pollen-recommendations');
+      if (recommendationsContainer) {
+        recommendationsContainer.innerHTML = `
+          <div class="card" style="background: linear-gradient(135deg, #fef2f2, #fee2e2); border-left: 4px solid #ef4444; margin-top: 20px;">
+            <h3 style="margin: 0 0 16px 0; font-size: 18px; font-weight: 600; color: #dc2626; display: flex; align-items: center; gap: 8px;">
+              🌸 Рекомендации для аллергиков
+            </h3>
+            <div style="font-size: 14px; color: #dc2626; line-height: 1.6;">
+              ${recommendations.split('\n').filter(line => line.trim()).map(line => 
+                `<div style="margin-bottom: 12px; padding-left: 20px; position: relative;">
+                  <span style="position: absolute; left: 0; top: 8px; width: 8px; height: 8px; background: #ef4444; border-radius: 50%;"></span>
+                  ${line.trim()}
+                </div>`
+              ).join('')}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // Загрузка рекомендаций по пыльце
+    async function loadPollenRecommendations() {
+      try {
+        const pollenLevel = 'Средний';
+        const activeTypes = ['Тополь', 'Берёза', 'Трава'];
+        const recommendations = await getPollenRecommendations(pollenLevel, activeTypes);
+        displayPollenRecommendations(recommendations);
+      } catch (error) {
+        console.error('Ошибка загрузки рекомендаций по пыльце:', error);
+      }
+    }
+
+    // Инициализация анимаций при загрузке DOM
+    document.addEventListener('DOMContentLoaded', function() {
+      // Устанавливаем начальные стили для анимаций
+      document.querySelectorAll('.fade-in').forEach(element => {
+        element.style.opacity = '0';
+        element.style.transform = 'translateY(20px)';
+        element.style.transition = 'opacity 0.6s ease-out, transform 0.6s ease-out';
+      });
+      
+      document.querySelectorAll('.slide-in-left').forEach(element => {
+        element.style.opacity = '0';
+        element.style.transform = 'translateX(-30px)';
+        element.style.transition = 'opacity 0.6s ease-out, transform 0.6s ease-out';
+      });
+      
+      document.querySelectorAll('.slide-in-right').forEach(element => {
+        element.style.opacity = '0';
+        element.style.transform = 'translateX(30px)';
+        element.style.transition = 'opacity 0.6s ease-out, transform 0.6s ease-out';
+      });
+      
+      // Загружаем рекомендации
+      loadPollenRecommendations();
+    });
+
+    // Модальное окно для скачивания приложения
+    const downloadBtn = document.getElementById('download-btn');
+    const modal = document.createElement('div');
+    modal.id = 'download-modal';
+    modal.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(8px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 10000;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    `;
+
+    modal.innerHTML = `
+      <div style="
+        background: linear-gradient(135deg, rgba(255,255,255,0.95), rgba(255,255,255,0.9));
+        border-radius: 24px;
+        padding: 40px;
+        max-width: 500px;
+        width: 90%;
+        text-align: center;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        border: 1px solid rgba(255,255,255,0.3);
+        backdrop-filter: blur(20px);
+        transform: scale(0.8);
+        transition: transform 0.3s ease;
+        position: relative;
+        overflow: hidden;
+      ">
+        <div style="
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 4px;
+          background: linear-gradient(90deg, #ff7a5a, #ffb86b);
+          border-radius: 24px 24px 0 0;
+        "></div>
+        
+        <div style="
+          font-size: 64px;
+          margin-bottom: 20px;
+          animation: bounce 2s infinite;
+        ">🚀</div>
+        
+        <h2 style="
+          margin: 0 0 16px 0;
+          font-size: 28px;
+          font-weight: 700;
+          color: #1e293b;
+          background: linear-gradient(135deg, #ff7a5a, #ffb86b);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
+        ">Приложение в разработке</h2>
+        
+        <p style="
+          margin: 0 0 24px 0;
+          font-size: 16px;
+          color: #64748b;
+          line-height: 1.6;
+        ">Мы работаем над созданием мобильного приложения для максимального удобства. Скоро вы сможете скачать его в App Store и Google Play!</p>
+        
+        <div style="
+          background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(147, 51, 234, 0.1));
+          border-radius: 16px;
+          padding: 20px;
+          margin: 24px 0;
+          border: 1px solid rgba(59, 130, 246, 0.2);
+        ">
+          <h3 style="
+            margin: 0 0 12px 0;
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e293b;
+          ">🎯 Что вас ждет:</h3>
+          <ul style="
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            text-align: left;
+            color: #64748b;
+            font-size: 14px;
+            line-height: 1.8;
+          ">
+            <li style="margin-bottom: 8px;">📱 Уведомления о погоде</li>
+            <li style="margin-bottom: 8px;">🌡️ Виджеты на главный экран</li>
+            <li style="margin-bottom: 8px;">📍 Геолокация и автообновление</li>
+            <li style="margin-bottom: 8px;">🌙 Темная тема</li>
+            <li>⚡ Быстрая работа офлайн</li>
+          </ul>
+        </div>
+        
+        <div style="display: flex; gap: 12px; justify-content: center; margin-top: 24px;">
+          <button id="notify-btn" style="
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+          ">Уведомить о выходе</button>
+          <button id="close-modal-btn" style="
+            background: transparent;
+            color: #64748b;
+            border: 2px solid #e2e8f0;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+          ">Понятно</button>
+        </div>
+      </div>
+    `;
+
+    // Добавляем CSS анимации
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes bounce {
+        0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+        40% { transform: translateY(-10px); }
+        60% { transform: translateY(-5px); }
+      }
+      
+      #download-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(255, 122, 90, 0.4);
+      }
+      
+      #notify-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4);
+      }
+      
+      #close-modal-btn:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        transform: translateY(-2px);
+      }
+    `;
+    document.head.appendChild(style);
+    document.body.appendChild(modal);
+
+    // Обработчики событий
+    downloadBtn.addEventListener('click', function() {
+      modal.style.display = 'flex';
+      setTimeout(() => {
+        modal.style.opacity = '1';
+        modal.querySelector('div').style.transform = 'scale(1)';
+      }, 10);
+    });
+
+    document.getElementById('close-modal-btn').addEventListener('click', function() {
+      modal.style.opacity = '0';
+      modal.querySelector('div').style.transform = 'scale(0.8)';
+      setTimeout(() => {
+        modal.style.display = 'none';
+      }, 300);
+    });
+
+    document.getElementById('notify-btn').addEventListener('click', function() {
+      // Показываем уведомление о подписке
+      const notification = document.createElement('div');
+      notification.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+        padding: 16px 24px;
+        border-radius: 12px;
+        font-weight: 600;
+        z-index: 10001;
+        box-shadow: 0 8px 25px rgba(16, 185, 129, 0.3);
+        transform: translateX(100%);
+        transition: transform 0.3s ease;
+      `;
+      notification.textContent = '✅ Спасибо! Мы уведомим вас о выходе приложения';
+      document.body.appendChild(notification);
+      
+      setTimeout(() => {
+        notification.style.transform = 'translateX(0)';
+      }, 100);
+      
+      setTimeout(() => {
+        notification.style.transform = 'translateX(100%)';
+        setTimeout(() => notification.remove(), 300);
+      }, 3000);
+      
+      // Закрываем модальное окно
+      modal.style.opacity = '0';
+      modal.querySelector('div').style.transform = 'scale(0.8)';
+      setTimeout(() => {
+        modal.style.display = 'none';
+      }, 300);
+    });
+
+    // Закрытие по клику на фон
+    modal.addEventListener('click', function(e) {
+      if (e.target === modal) {
+        modal.style.opacity = '0';
+        modal.querySelector('div').style.transform = 'scale(0.8)';
+        setTimeout(() => {
+          modal.style.display = 'none';
+        }, 300);
+      }
+    });
+  </script>
+</body>
+</html>

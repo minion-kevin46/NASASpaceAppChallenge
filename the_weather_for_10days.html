@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>На 10 дней — Погода</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root{
+          --bg:#f8fafc; --card:#ffffff; --muted:#64748b; --accent:#3b82f6;
+          --glass: rgba(255,255,255,0.1); --glass-strong: rgba(255,255,255,0.2);
+          --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          --gradient-weather: linear-gradient(135deg, #74b9ff 0%, #0984e3 100%);
+          --gradient-sun: linear-gradient(135deg, #ffd54d 0%, #ffb74d 50%, #ff8a65 100%);
+          --shadow-soft: 0 8px 32px rgba(0,0,0,0.1);
+          --shadow-strong: 0 16px 48px rgba(0,0,0,0.15);
+        }
+        *{box-sizing:border-box; margin:0; padding:0;}
+        body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto; background:linear-gradient(180deg,#f8fafc 0%, #e2e8f0 100%); color:#1e293b; margin:0; overflow-x:hidden;}
+        .app{display:flex; min-height:100vh; gap:24px; padding:28px;}
+        .sidebar{width:260px; background:linear-gradient(180deg, rgba(255,255,255,0.8), rgba(255,255,255,0.4)); border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:18px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);}
+        .logo{display:flex; gap:10px; align-items:center}
+        .logo .dot{width:36px;height:36px;border-radius:50%;background:linear-gradient(45deg,#ff4d4d,#ffb86b);display:inline-flex;align-items:center;justify-content:center;color:#111;font-weight:700}
+        .nav{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+        .nav a{color:var(--muted); text-decoration:none; padding:8px 10px; border-radius:8px; transition: all 0.2s;}
+        .nav a:hover{background:rgba(59, 130, 246, 0.1); color:var(--accent);}
+        .nav a.active{background:var(--accent); color:#ffffff;}
+        .sidebar .download{margin-top:auto; padding:12px;border-radius:10px;background:linear-gradient(90deg, rgba(59, 130, 246, 0.1), rgba(59, 130, 246, 0.05)); color:var(--accent); font-size:14px; border: 1px solid rgba(59, 130, 246, 0.2);}
+        .main{flex:1; display:flex; flex-direction:column; gap:24px}
+        
+        /* Enhanced Card Styles */
+        .card{background:linear-gradient(135deg, rgba(255,255,255,0.95), rgba(255,255,255,0.8)); border-radius:20px; padding:28px; box-shadow: var(--shadow-soft); border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(20px); position:relative; overflow:hidden;}
+        .card::before{content:''; position:absolute; top:0; left:0; right:0; height:4px; background:var(--gradient-primary); border-radius:20px 20px 0 0;}
+        .card:hover{transform:translateY(-2px); box-shadow: var(--shadow-strong); transition:all 0.3s ease;}
+        
+        /* Hero Section */
+        .hero-section{background:var(--gradient-weather); border-radius:20px; padding:32px; color:white; text-align:center; position:relative; overflow:hidden; margin-bottom:24px;}
+        .hero-section::before{content:''; position:absolute; top:-50%; left:-50%; width:200%; height:200%; background:radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%); animation:rotate 20s linear infinite;}
+        .hero-title{font-size:32px; font-weight:800; margin-bottom:8px; text-shadow:0 4px 8px rgba(0,0,0,0.3);}
+        .hero-subtitle{font-size:16px; opacity:0.9; margin-bottom:20px;}
+        .hero-stats{display:flex; justify-content:center; gap:32px; margin-top:24px;}
+        .hero-stat{text-align:center;}
+        .hero-stat-value{font-size:24px; font-weight:700; margin-bottom:4px;}
+        .hero-stat-label{font-size:12px; opacity:0.8;}
+        
+        /* Enhanced Tabs */
+        .tabs{display:flex; margin-bottom:24px; background:var(--glass); padding:8px; border-radius:16px; backdrop-filter:blur(10px);}
+        .tab{padding:12px 24px; cursor:pointer; border-radius:12px; color:var(--muted); transition:all 0.3s ease; position:relative; font-weight:500; flex:1; text-align:center;}
+        .tab:hover{background:rgba(255,255,255,0.1); color:var(--accent);}
+        .tab.active{background:var(--accent); color:#ffffff; box-shadow:0 4px 12px rgba(59, 130, 246, 0.3);}
+        
+        /* Enhanced Weather Tables */
+        .weather-table{width:100%; border-collapse:collapse; margin-bottom:32px; background:var(--card); border-radius:16px; overflow:hidden; box-shadow: var(--shadow-soft); border: 1px solid rgba(255,255,255,0.3); position:relative;}
+        .weather-table::before{content:''; position:absolute; top:0; left:0; right:0; height:3px; background:var(--gradient-weather);}
+        .weather-table th{background:linear-gradient(135deg, rgba(116, 185, 255, 0.1), rgba(9, 132, 227, 0.1)); font-weight:700; color:#1e293b; padding:20px 16px; text-align:left; border-bottom:2px solid rgba(59, 130, 246, 0.2);}
+        .weather-table td{padding:16px; text-align:left; border-bottom:1px solid rgba(0,0,0,0.05); transition:all 0.2s ease; position:relative;}
+        .weather-table tr:hover td{background:rgba(59, 130, 246, 0.05);}
+        .weather-table tr:last-child td{border-bottom:none;}
+        
+        /* Weather Icons and Values */
+        .weather-icon{font-size:20px; margin-right:8px;}
+        .temp-value{font-size:18px; font-weight:700; color:#1e293b;}
+        .temp-feels{font-size:14px; color:var(--muted);}
+        .wind-value{font-size:16px; font-weight:600; color:#1e293b;}
+        .humidity-value{font-size:16px; font-weight:600; color:#1e293b;}
+        .pressure-value{font-size:16px; font-weight:600; color:#1e293b;}
+        
+        /* Time Period Styling */
+        .time-period{font-weight:600; color:#1e293b; display:flex; align-items:center; gap:8px;}
+        .time-period::before{content:''; width:8px; height:8px; border-radius:50%; background:var(--accent);}
+        
+        /* Enhanced Favorites Section */
+        .favorites{background:var(--glass); padding:28px; border-radius:20px; margin-top:24px; position:relative; overflow:hidden; backdrop-filter:blur(10px);}
+        .favorites::before{content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:linear-gradient(135deg, rgba(59,130,246,0.05) 0%, rgba(147,51,234,0.05) 100%);}
+        .favorites h2{font-size:24px; font-weight:700; color:#1e293b; margin-bottom:24px; display:flex; align-items:center; gap:8px; position:relative; z-index:1;}
+        .favorites h2::before{content:'⭐'; font-size:20px;}
+        
+        .favorite-item{background:rgba(255,255,255,0.6); margin-bottom:20px; padding:20px; border-radius:16px; transition:all 0.3s ease; position:relative; z-index:1; border:1px solid rgba(255,255,255,0.3);}
+        .favorite-item:hover{transform:translateY(-4px); box-shadow:0 8px 24px rgba(0,0,0,0.1); background:rgba(255,255,255,0.8);}
+        .favorite-item:last-child{margin-bottom:0;}
+        
+        .favorite-title{font-weight:700; margin-bottom:8px; font-size:16px; color:#1e293b; line-height:1.4;}
+        .favorite-subtitle{color:var(--muted); font-size:12px; margin-bottom:12px; text-transform:uppercase; letter-spacing:0.5px; font-weight:500;}
+        .details{margin-top:12px; display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;}
+        .details p{background:rgba(59, 130, 246, 0.1); padding:8px 12px; border-radius:8px; font-size:12px; color:var(--muted); margin:0; font-weight:500;}
+        
+        /* Divider */
+        .divider{height:2px; background:linear-gradient(90deg, transparent, var(--accent), transparent); margin:32px 0; border-radius:1px;}
+        
+        /* Animations */
+        @keyframes rotate{0%{transform:rotate(0deg);} 100%{transform:rotate(360deg);}}
+        @keyframes fadeIn{from{opacity:0; transform:translateY(20px);} to{opacity:1; transform:translateY(0);}}
+        @keyframes slideInLeft{from{opacity:0; transform:translateX(-30px);} to{opacity:1; transform:translateX(0);}}
+        @keyframes slideInRight{from{opacity:0; transform:translateX(30px);} to{opacity:1; transform:translateX(0);}}
+        
+        .fade-in{animation:fadeIn 0.6s ease-out;}
+        .slide-in-left{animation:slideInLeft 0.6s ease-out;}
+        .slide-in-right{animation:slideInRight 0.6s ease-out;}
+        
+        /* Responsive Design */
+        @media (max-width:768px){
+          .sidebar{display:none}
+          .app{padding:16px; gap:16px;}
+          .tabs{flex-wrap:wrap; gap:8px;}
+          .tab{padding:10px 16px; font-size:14px;}
+          .weather-table{font-size:14px;}
+          .weather-table th, .weather-table td{padding:12px 8px;}
+          .hero-stats{flex-direction:column; gap:16px;}
+          .hero-title{font-size:24px;}
+          .favorites{padding:20px;}
+          .details{grid-template-columns:1fr;}
+        }
+    </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot">A</span> <div>Погода</div></div>
+      <nav class="nav">
+        <a href="Weather application.html">Главная</a>
+        <a href="UV_Index.html">УФ‑индекс</a>
+        <a href="pollen.html">Пыльца</a>
+        <a href="weather_month.html">Прогноз на месяц</a>
+        <a class="active" href="the_weather_for_10days.html">На 10 дней</a>
+        <a href="global_warming.html">🌍 Глобальное потепление</a>
+</nav>
+      <button id="download-btn" style="width:100%;padding:12px;border-radius:10px;border:0;background:linear-gradient(90deg,#ff7a5a,#ffb86b);color:#111;font-weight:700;cursor:pointer;transition:all 0.3s ease">Скачать приложение</button>
+    </aside>
+
+    <main class="main">
+      <!-- Hero Section -->
+      <div class="hero-section fade-in">
+        <h1 class="hero-title">🌤️ Погода на 10 дней</h1>
+        <p class="hero-subtitle">Подробный прогноз погоды для Шымкента</p>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <div class="hero-stat-value">+22°</div>
+            <div class="hero-stat-label">Максимум</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-value">+7°</div>
+            <div class="hero-stat-label">Минимум</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-value">63%</div>
+            <div class="hero-stat-label">Влажность</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-value">4 м/с</div>
+            <div class="hero-stat-label">Ветер</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <section>
+            <div class="tabs">
+                <div class="tab active">🌡️ Общий</div>
+                <div class="tab">🌱 Сад и огород</div>
+                <div class="tab">🚗 На дорогах</div>
+                <div class="tab">🏃 Летний спорт</div>
+            </div>
+            
+            <table class="weather-table slide-in-left">
+                <thead>
+                    <tr>
+                        <th>🌅 Сегодня, 30 сентября</th>
+                        <th>🌡️ Температура</th>
+                        <th>💨 Ветер</th>
+                        <th>💧 Влажность</th>
+                        <th>📊 Давление</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="time-period">🌅 Утром</span></td>
+                        <td>
+                            <div class="temp-value">+15°</div>
+                            <div class="temp-feels">ощущается +14°</div>
+                        </td>
+                        <td><span class="wind-value">2 м/с</span></td>
+                        <td><span class="humidity-value">63%</span></td>
+                        <td><span class="pressure-value">717 мм</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="time-period">☀️ Днём</span></td>
+                        <td>
+                            <div class="temp-value">+22°</div>
+                            <div class="temp-feels">ощущается +20°</div>
+                        </td>
+                        <td><span class="wind-value">3 м/с</span></td>
+                        <td><span class="humidity-value">38%</span></td>
+                        <td><span class="pressure-value">716 мм</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="time-period">🌆 Вечером</span></td>
+                        <td>
+                            <div class="temp-value">+17°</div>
+                            <div class="temp-feels">ощущается +15°</div>
+                        </td>
+                        <td><span class="wind-value">2 м/с</span></td>
+                        <td><span class="humidity-value">49%</span></td>
+                        <td><span class="pressure-value">715 мм</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="time-period">🌙 Ночью</span></td>
+                        <td>
+                            <div class="temp-value">+13°</div>
+                            <div class="temp-feels">ощущается +10°</div>
+                        </td>
+                        <td><span class="wind-value">2 м/с</span></td>
+                        <td><span class="humidity-value">56%</span></td>
+                        <td><span class="pressure-value">714 мм</span></td>
+                    </tr>
+                </tbody>
+            </table>
+            
+            <table class="weather-table slide-in-right">
+                <thead>
+                    <tr>
+                        <th>🌅 Завтра, 1 октября</th>
+                        <th>🌡️ Температура</th>
+                        <th>💨 Ветер</th>
+                        <th>💧 Влажность</th>
+                        <th>📊 Давление</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="time-period">🌅 Утром</span></td>
+                        <td>
+                            <div class="temp-value">+11°</div>
+                            <div class="temp-feels">ощущается +8°</div>
+                        </td>
+                        <td><span class="wind-value">3 м/с</span></td>
+                        <td><span class="humidity-value">71%</span></td>
+                        <td><span class="pressure-value">716 мм</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="time-period">☀️ Днём</span></td>
+                        <td>
+                            <div class="temp-value">+10°</div>
+                            <div class="temp-feels">ощущается +7°</div>
+                        </td>
+                        <td><span class="wind-value">4 м/с</span></td>
+                        <td><span class="humidity-value">81%</span></td>
+                        <td><span class="pressure-value">718 мм</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="time-period">🌆 Вечером</span></td>
+                        <td>
+                            <div class="temp-value">+9°</div>
+                            <div class="temp-feels">ощущается +5°</div>
+                        </td>
+                        <td><span class="wind-value">4 м/с</span></td>
+                        <td><span class="humidity-value">79%</span></td>
+                        <td><span class="pressure-value">718 мм</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="time-period">🌙 Ночью</span></td>
+                        <td>
+                            <div class="temp-value">+7°</div>
+                            <div class="temp-feels">ощущается +3°</div>
+                        </td>
+                        <td><span class="wind-value">4 м/с</span></td>
+                        <td><span class="humidity-value">75%</span></td>
+                        <td><span class="pressure-value">718 мм</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+        
+        <div class="divider"></div>
+        
+        
+                </div>
+    </main>
+    </div>
+
+    <script>
+        // Enhanced tab functionality with animations
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', function() {
+                // Remove active class from all tabs
+                document.querySelectorAll('.tab').forEach(t => {
+                    t.classList.remove('active');
+                    t.style.transform = 'scale(1)';
+                });
+                
+                // Add active class to clicked tab
+                this.classList.add('active');
+                this.style.transform = 'scale(1.05)';
+                
+                // Reset transform after animation
+                setTimeout(() => {
+                    this.style.transform = 'scale(1)';
+                }, 200);
+            });
+        });
+
+        // Enhanced hover effects for weather tables
+        document.querySelectorAll('.weather-table tr').forEach(row => {
+            row.addEventListener('mouseenter', function() {
+                this.style.transform = 'translateX(4px)';
+                this.style.transition = 'transform 0.2s ease';
+            });
+            
+            row.addEventListener('mouseleave', function() {
+                this.style.transform = 'translateX(0)';
+            });
+        });
+
+        // Animation on page load
+        window.addEventListener('load', function() {
+            const elements = document.querySelectorAll('.fade-in, .slide-in-left, .slide-in-right');
+            elements.forEach((element, index) => {
+                setTimeout(() => {
+                    element.style.opacity = '1';
+                    element.style.transform = 'translateY(0) translateX(0)';
+                }, index * 150);
+            });
+        });
+
+        // Initialize animations
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set initial styles for animations
+            document.querySelectorAll('.fade-in').forEach(element => {
+                element.style.opacity = '0';
+                element.style.transform = 'translateY(20px)';
+                element.style.transition = 'opacity 0.6s ease-out, transform 0.6s ease-out';
+            });
+            
+            document.querySelectorAll('.slide-in-left').forEach(element => {
+                element.style.opacity = '0';
+                element.style.transform = 'translateX(-30px)';
+                element.style.transition = 'opacity 0.6s ease-out, transform 0.6s ease-out';
+            });
+            
+            document.querySelectorAll('.slide-in-right').forEach(element => {
+                element.style.opacity = '0';
+                element.style.transform = 'translateX(30px)';
+                element.style.transition = 'opacity 0.6s ease-out, transform 0.6s ease-out';
+        });
+    });
+
+    // Модальное окно для скачивания приложения
+    const downloadBtn = document.getElementById('download-btn');
+    const modal = document.createElement('div');
+    modal.id = 'download-modal';
+    modal.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(8px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 10000;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    `;
+
+    modal.innerHTML = `
+      <div style="
+        background: linear-gradient(135deg, rgba(255,255,255,0.95), rgba(255,255,255,0.9));
+        border-radius: 24px;
+        padding: 40px;
+        max-width: 500px;
+        width: 90%;
+        text-align: center;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        border: 1px solid rgba(255,255,255,0.3);
+        backdrop-filter: blur(20px);
+        transform: scale(0.8);
+        transition: transform 0.3s ease;
+        position: relative;
+        overflow: hidden;
+      ">
+        <div style="
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 4px;
+          background: linear-gradient(90deg, #ff7a5a, #ffb86b);
+          border-radius: 24px 24px 0 0;
+        "></div>
+        
+        <div style="
+          font-size: 64px;
+          margin-bottom: 20px;
+          animation: bounce 2s infinite;
+        ">🚀</div>
+        
+        <h2 style="
+          margin: 0 0 16px 0;
+          font-size: 28px;
+          font-weight: 700;
+          color: #1e293b;
+          background: linear-gradient(135deg, #ff7a5a, #ffb86b);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
+        ">Приложение в разработке</h2>
+        
+        <p style="
+          margin: 0 0 24px 0;
+          font-size: 16px;
+          color: #64748b;
+          line-height: 1.6;
+        ">Мы работаем над созданием мобильного приложения для максимального удобства. Скоро вы сможете скачать его в App Store и Google Play!</p>
+        
+        <div style="
+          background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(147, 51, 234, 0.1));
+          border-radius: 16px;
+          padding: 20px;
+          margin: 24px 0;
+          border: 1px solid rgba(59, 130, 246, 0.2);
+        ">
+          <h3 style="
+            margin: 0 0 12px 0;
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e293b;
+          ">🎯 Что вас ждет:</h3>
+          <ul style="
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            text-align: left;
+            color: #64748b;
+            font-size: 14px;
+            line-height: 1.8;
+          ">
+            <li style="margin-bottom: 8px;">📱 Уведомления о погоде</li>
+            <li style="margin-bottom: 8px;">🌡️ Виджеты на главный экран</li>
+            <li style="margin-bottom: 8px;">📍 Геолокация и автообновление</li>
+            <li style="margin-bottom: 8px;">🌙 Темная тема</li>
+            <li>⚡ Быстрая работа офлайн</li>
+          </ul>
+        </div>
+        
+        <div style="display: flex; gap: 12px; justify-content: center; margin-top: 24px;">
+          <button id="notify-btn" style="
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+          ">Уведомить о выходе</button>
+          <button id="close-modal-btn" style="
+            background: transparent;
+            color: #64748b;
+            border: 2px solid #e2e8f0;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+          ">Понятно</button>
+        </div>
+      </div>
+    `;
+
+    // Добавляем CSS анимации
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes bounce {
+        0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+        40% { transform: translateY(-10px); }
+        60% { transform: translateY(-5px); }
+      }
+      
+      #download-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(255, 122, 90, 0.4);
+      }
+      
+      #notify-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4);
+      }
+      
+      #close-modal-btn:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        transform: translateY(-2px);
+      }
+    `;
+    document.head.appendChild(style);
+    document.body.appendChild(modal);
+
+    // Обработчики событий
+    downloadBtn.addEventListener('click', function() {
+      modal.style.display = 'flex';
+      setTimeout(() => {
+        modal.style.opacity = '1';
+        modal.querySelector('div').style.transform = 'scale(1)';
+      }, 10);
+    });
+
+    document.getElementById('close-modal-btn').addEventListener('click', function() {
+      modal.style.opacity = '0';
+      modal.querySelector('div').style.transform = 'scale(0.8)';
+      setTimeout(() => {
+        modal.style.display = 'none';
+      }, 300);
+    });
+
+    document.getElementById('notify-btn').addEventListener('click', function() {
+      // Показываем уведомление о подписке
+      const notification = document.createElement('div');
+      notification.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+        padding: 16px 24px;
+        border-radius: 12px;
+        font-weight: 600;
+        z-index: 10001;
+        box-shadow: 0 8px 25px rgba(16, 185, 129, 0.3);
+        transform: translateX(100%);
+        transition: transform 0.3s ease;
+      `;
+      notification.textContent = '✅ Спасибо! Мы уведомим вас о выходе приложения';
+      document.body.appendChild(notification);
+      
+      setTimeout(() => {
+        notification.style.transform = 'translateX(0)';
+      }, 100);
+      
+      setTimeout(() => {
+        notification.style.transform = 'translateX(100%)';
+        setTimeout(() => notification.remove(), 300);
+      }, 3000);
+      
+      // Закрываем модальное окно
+      modal.style.opacity = '0';
+      modal.querySelector('div').style.transform = 'scale(0.8)';
+      setTimeout(() => {
+        modal.style.display = 'none';
+      }, 300);
+    });
+
+    // Закрытие по клику на фон
+    modal.addEventListener('click', function(e) {
+      if (e.target === modal) {
+        modal.style.opacity = '0';
+        modal.querySelector('div').style.transform = 'scale(0.8)';
+        setTimeout(() => {
+          modal.style.display = 'none';
+        }, 300);
+      }
+        });
+    </script>
+</body>
+</html>

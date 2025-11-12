@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>УФ-индекс — Погода</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#f8fafc; --card:#ffffff; --muted:#64748b; --accent:#3b82f6;
+      --glass: rgba(255,255,255,0.1); --glass-strong: rgba(255,255,255,0.2);
+      --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      --gradient-sun: linear-gradient(135deg, #ffd54d 0%, #ffb74d 50%, #ff8a65 100%);
+      --gradient-uv: linear-gradient(135deg, #10b981 0%, #f59e0b 25%, #f97316 50%, #ef4444 75%, #8b5cf6 100%);
+      --shadow-soft: 0 8px 32px rgba(0,0,0,0.1);
+      --shadow-strong: 0 16px 48px rgba(0,0,0,0.15);
+    }
+    *{box-sizing:border-box; margin:0; padding:0;}
+    body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto; background:linear-gradient(180deg,#f8fafc 0%, #e2e8f0 100%); color:#1e293b; margin:0; overflow-x:hidden;}
+    .app{display:flex; min-height:100vh; gap:24px; padding:28px;}
+    .sidebar{width:260px; background:linear-gradient(180deg, rgba(255,255,255,0.8), rgba(255,255,255,0.4)); border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:18px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);}
+    .logo{display:flex; gap:10px; align-items:center}
+    .logo .dot{width:36px;height:36px;border-radius:50%;background:linear-gradient(45deg,#ff4d4d,#ffb86b);display:inline-flex;align-items:center;justify-content:center;color:#111;font-weight:700}
+    .nav{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+    .nav a{color:var(--muted); text-decoration:none; padding:8px 10px; border-radius:8px; transition: all 0.2s;}
+    .nav a:hover{background:rgba(59, 130, 246, 0.1); color:var(--accent);}
+    .nav a.active{background:var(--accent); color:#ffffff;}
+    .sidebar .download{margin-top:auto; padding:12px;border-radius:10px;background:linear-gradient(90deg, rgba(59, 130, 246, 0.1), rgba(59, 130, 246, 0.05)); color:var(--accent); font-size:14px; border: 1px solid rgba(59, 130, 246, 0.2);}
+    .main{flex:1; display:flex; flex-direction:column; gap:24px}
+    
+    /* Enhanced Card Styles */
+    .card{background:linear-gradient(135deg, rgba(255,255,255,0.95), rgba(255,255,255,0.8)); border-radius:20px; padding:24px; box-shadow: var(--shadow-soft); border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(20px); position:relative; overflow:hidden;}
+    .card::before{content:''; position:absolute; top:0; left:0; right:0; height:4px; background:var(--gradient-primary); border-radius:20px 20px 0 0;}
+    .card:hover{transform:translateY(-4px); box-shadow: var(--shadow-strong); transition:all 0.3s ease;}
+    
+    /* Hero UV Section */
+    .uv-hero{background:var(--gradient-uv); border-radius:24px; padding:32px; color:white; text-align:center; position:relative; overflow:hidden; margin-bottom:24px;}
+    .uv-hero::before{content:''; position:absolute; top:-50%; left:-50%; width:200%; height:200%; background:radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%); animation:rotate 20s linear infinite;}
+    .uv-value{font-size:72px; font-weight:800; margin:16px 0; text-shadow:0 4px 8px rgba(0,0,0,0.3);}
+    .uv-description{font-size:18px; opacity:0.9; margin-bottom:20px;}
+    .uv-recommendation{background:rgba(255,255,255,0.2); padding:16px; border-radius:12px; backdrop-filter:blur(10px); font-size:16px; font-weight:500;}
+    
+    /* Enhanced UV Scale */
+    .uv-scale{display:flex; gap:12px; margin:24px 0; background:var(--glass); padding:20px; border-radius:16px; backdrop-filter:blur(10px);}
+    .scale-item{flex:1; text-align:center; padding:16px; border-radius:12px; background:rgba(255,255,255,0.1); transition:all 0.3s ease; cursor:pointer; position:relative; overflow:hidden; will-change:transform, box-shadow;}
+    .scale-item::before{content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:var(--gradient-primary); opacity:0; transition:opacity 0.3s ease; pointer-events:none;}
+    .scale-item:hover::before{opacity:0.1;}
+    .scale-item:hover{transform:translateY(-4px); box-shadow:0 8px 24px rgba(0,0,0,0.15);}
+    .scale-color{width:100%; height:12px; border-radius:6px; margin-bottom:12px; position:relative; overflow:hidden;}
+    .scale-color::after{content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.2) 50%, transparent 100%); transform:translateX(-100%); animation:shimmer 3s infinite; pointer-events:none;}
+    .scale-label{font-size:14px; color:var(--muted); font-weight:700; margin-bottom:4px;}
+    .scale-description{font-size:11px; color:var(--muted); opacity:0.8;}
+    
+    /* Enhanced Hourly Forecast */
+    .hourly-forecast{display:grid; grid-template-columns:repeat(auto-fit, minmax(100px, 1fr)); gap:16px; margin-top:24px;}
+    .hour-card{background:var(--glass); padding:20px; border-radius:16px; text-align:center; transition:all 0.3s ease; cursor:pointer; position:relative; overflow:hidden; border:1px solid rgba(255,255,255,0.2); will-change:transform, box-shadow;}
+    .hour-card::before{content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:var(--gradient-primary); opacity:0; transition:opacity 0.3s ease; pointer-events:none;}
+    .hour-card:hover::before{opacity:0.1;}
+    .hour-card:hover{transform:translateY(-6px); box-shadow:0 12px 32px rgba(0,0,0,0.15);}
+    .hour-card.selected{transform:translateY(-6px); box-shadow:0 12px 32px rgba(0,0,0,0.2); border:2px solid var(--accent);}
+    .hour-time{font-size:14px; color:var(--muted); margin-bottom:12px; font-weight:600;}
+    .hour-uv{font-size:24px; font-weight:700; margin-bottom:8px; position:relative; z-index:1;}
+    .hour-level{font-size:12px; color:var(--muted); font-weight:500; position:relative; z-index:1;}
+    
+    /* Enhanced Sun Position */
+    .sun-position{background:var(--glass); padding:32px; border-radius:20px; margin-top:24px; text-align:center; position:relative; overflow:hidden;}
+    .sun-position::before{content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:radial-gradient(circle at 30% 20%, rgba(255,215,77,0.1) 0%, transparent 50%);}
+    .sun-circle{width:240px; height:240px; border:3px solid rgba(255,215,77,0.3); border-radius:50%; position:relative; margin:24px auto; background:radial-gradient(circle, rgba(255,215,77,0.1) 0%, transparent 70%);}
+    .sun-dot{width:16px; height:16px; background:var(--gradient-sun); border-radius:50%; position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); box-shadow:0 0 20px rgba(255,215,77,0.6); animation:pulse 2s infinite;}
+    .sun-path{position:absolute; top:0; left:0; right:0; bottom:0; border-radius:50%;}
+    .sun-path::before{content:''; position:absolute; top:10%; left:10%; right:10%; bottom:10%; border:2px dashed rgba(255,215,77,0.3); border-radius:50%;}
+    .sun-info{display:flex; justify-content:space-around; margin-top:20px; gap:20px;}
+    .sun-info-item{background:rgba(255,255,255,0.1); padding:16px; border-radius:12px; flex:1; backdrop-filter:blur(10px);}
+    .sun-info-value{font-size:20px; font-weight:700; color:var(--accent); margin-bottom:4px;}
+    .sun-info-label{font-size:12px; color:var(--muted); font-weight:500;}
+    
+    /* Enhanced Protection Tips */
+    .protection-tips{background:var(--glass); padding:28px; border-radius:20px; margin-top:24px; position:relative; overflow:hidden;}
+    .protection-tips::before{content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:linear-gradient(135deg, rgba(59,130,246,0.05) 0%, rgba(147,51,234,0.05) 100%);}
+    .tip-item{display:flex; align-items:start; gap:16px; margin-bottom:20px; padding:16px; background:rgba(255,255,255,0.1); border-radius:12px; transition:all 0.3s ease; position:relative; z-index:1;}
+    .tip-item:hover{transform:translateX(8px); background:rgba(255,255,255,0.2);}
+    .tip-icon{width:48px; height:48px; border-radius:50%; background:var(--gradient-primary); display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; box-shadow:0 4px 12px rgba(0,0,0,0.15);}
+    .tip-content h4{margin:0 0 8px 0; font-size:18px; font-weight:600; color:#1e293b;}
+    .tip-content p{margin:0; color:var(--muted); font-size:15px; line-height:1.6;}
+    
+    /* Enhanced Additional Info */
+    .info-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:20px; margin-top:24px;}
+    .info-card{background:var(--glass); padding:24px; border-radius:16px; text-align:center; transition:all 0.3s ease; position:relative; overflow:hidden; border:1px solid rgba(255,255,255,0.2); will-change:transform, box-shadow;}
+    .info-card::before{content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:var(--gradient-primary); opacity:0; transition:opacity 0.3s ease; pointer-events:none;}
+    .info-card:hover::before{opacity:0.05;}
+    .info-card:hover{transform:translateY(-4px); box-shadow:0 8px 24px rgba(0,0,0,0.1);}
+    .info-label{font-size:14px; color:var(--muted); margin-bottom:12px; font-weight:500;}
+    .info-value{font-size:32px; font-weight:700; margin-bottom:8px; position:relative; z-index:1;}
+    .info-description{font-size:12px; color:var(--muted); position:relative; z-index:1;}
+    
+    /* Animations */
+    @keyframes pulse{0%, 100%{transform:scale(1); box-shadow:0 0 20px rgba(255,215,77,0.6);} 50%{transform:scale(1.1); box-shadow:0 0 30px rgba(255,215,77,0.8);}}
+    @keyframes fadeIn{from{opacity:0; transform:translateY(30px);} to{opacity:1; transform:translateY(0);}}
+    @keyframes slideInLeft{from{opacity:0; transform:translateX(-50px);} to{opacity:1; transform:translateX(0);}}
+    @keyframes slideInRight{from{opacity:0; transform:translateX(50px);} to{opacity:1; transform:translateX(0);}}
+    @keyframes shimmer{0%{transform:translateX(-100%); opacity:0;} 50%{opacity:1;} 100%{transform:translateX(100%); opacity:0;}}
+    @keyframes rotate{0%{transform:rotate(0deg);} 100%{transform:rotate(360deg);}}
+    @keyframes float{0%, 100%{transform:translateY(0px);} 50%{transform:translateY(-10px);}}
+    
+    .fade-in{animation:fadeIn 0.8s ease-out;}
+    .slide-in-left{animation:slideInLeft 0.8s ease-out;}
+    .slide-in-right{animation:slideInRight 0.8s ease-out;}
+    .float{animation:float 3s ease-in-out infinite;}
+    
+    /* Responsive Design */
+    @media (max-width: 768px) {
+      .app{flex-direction:column; padding:16px; gap:16px;}
+      .sidebar{width:100%;}
+      .uv-value{font-size:48px;}
+      .hourly-forecast{grid-template-columns:repeat(auto-fit, minmax(80px, 1fr)); gap:12px;}
+      .sun-circle{width:180px; height:180px;}
+      .sun-info{flex-direction:column; gap:12px;}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot">A</span> <div>Погода</div></div>
+      <nav class="nav">
+        <a href="Weather application.html">Главная</a>
+        <a class="active" href="UV_Index.html">УФ‑индекс</a>
+        <a href="pollen.html">Пыльца</a>
+        <a href="weather_month.html">Прогноз на месяц</a>
+        <a href="the_weather_for_10days.html">На 10 дней</a>
+        <a href="global_warming.html">Глобальное потепление</a>
+      </nav>
+      <button id="download-btn" style="width:100%;padding:12px;border-radius:10px;border:0;background:linear-gradient(90deg,#ff7a5a,#ffb86b);color:#111;font-weight:700;cursor:pointer;transition:all 0.3s ease">Скачать приложение</button>
+    </aside>
+
+    <main class="main">
+      <!-- Hero UV Section -->
+      <div class="uv-hero fade-in">
+        <h1 style="margin: 0; font-size: 28px; font-weight: 700; opacity: 0.9;">☀️ УФ-индекс в Шымкенте</h1>
+        <div class="uv-value">3</div>
+        <div class="uv-description">Умеренный уровень</div>
+        <div class="uv-recommendation">
+          <div style="font-size: 14px; opacity: 0.8; margin-bottom: 8px;">💡 Рекомендация:</div>
+          <div>Используйте солнцезащитный крем SPF 15-30 и головной убор</div>
+        </div>
+      </div>
+
+      <!-- Шкала УФ-индекса -->
+      <div class="card slide-in-left">
+        <h3 style="margin: 0 0 20px 0; font-size: 22px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+          📊 Шкала УФ-индекса
+        </h3>
+        <div class="uv-scale">
+          <div class="scale-item">
+            <div class="scale-color" style="background: linear-gradient(135deg, #10b981, #059669);"></div>
+            <div class="scale-label">0-2</div>
+            <div class="scale-description">Низкий</div>
+          </div>
+          <div class="scale-item">
+            <div class="scale-color" style="background: linear-gradient(135deg, #f59e0b, #d97706);"></div>
+            <div class="scale-label">3-5</div>
+            <div class="scale-description">Умеренный</div>
+          </div>
+          <div class="scale-item">
+            <div class="scale-color" style="background: linear-gradient(135deg, #f97316, #ea580c);"></div>
+            <div class="scale-label">6-7</div>
+            <div class="scale-description">Высокий</div>
+          </div>
+          <div class="scale-item">
+            <div class="scale-color" style="background: linear-gradient(135deg, #ef4444, #dc2626);"></div>
+            <div class="scale-label">8-10</div>
+            <div class="scale-description">Очень высокий</div>
+          </div>
+          <div class="scale-item">
+            <div class="scale-color" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed);"></div>
+            <div class="scale-label">11+</div>
+            <div class="scale-description">Экстремальный</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Часовой прогноз -->
+      <div class="card slide-in-right">
+        <h3 style="margin: 0 0 20px 0; font-size: 22px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+          ⏰ Прогноз на сегодня
+        </h3>
+        <div class="hourly-forecast" id="hourlyForecast">
+          <div class="hour-card">
+            <div class="hour-time">09:00</div>
+            <div class="hour-uv" style="color: #10b981;">1</div>
+            <div class="hour-level">Низкий</div>
+          </div>
+          <div class="hour-card">
+            <div class="hour-time">10:00</div>
+            <div class="hour-uv" style="color: #f59e0b;">3</div>
+            <div class="hour-level">Умеренный</div>
+          </div>
+          <div class="hour-card">
+            <div class="hour-time">11:00</div>
+            <div class="hour-uv" style="color: #f59e0b;">4</div>
+            <div class="hour-level">Умеренный</div>
+          </div>
+          <div class="hour-card">
+            <div class="hour-time">12:00</div>
+            <div class="hour-uv" style="color: #f59e0b;">4</div>
+            <div class="hour-level">Умеренный</div>
+          </div>
+          <div class="hour-card">
+            <div class="hour-time">13:00</div>
+            <div class="hour-uv" style="color: #f97316;">5</div>
+            <div class="hour-level">Высокий</div>
+          </div>
+          <div class="hour-card">
+            <div class="hour-time">14:00</div>
+            <div class="hour-uv" style="color: #f59e0b;">3</div>
+            <div class="hour-level">Умеренный</div>
+          </div>
+          <div class="hour-card">
+            <div class="hour-time">15:00</div>
+            <div class="hour-uv" style="color: #10b981;">2</div>
+            <div class="hour-level">Низкий</div>
+          </div>
+          <div class="hour-card">
+            <div class="hour-time">16:00</div>
+            <div class="hour-uv" style="color: #10b981;">1</div>
+            <div class="hour-level">Низкий</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Позиция солнца -->
+      <div class="card fade-in">
+        <div class="sun-position">
+          <h3 style="margin: 0 0 20px 0; font-size: 22px; font-weight: 700; color: #1e293b; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            🌅 Позиция солнца
+          </h3>
+          <div class="sun-circle">
+            <div class="sun-path"></div>
+            <div class="sun-dot" id="sunDot"></div>
+          </div>
+          <div class="sun-info">
+            <div class="sun-info-item">
+              <div class="sun-info-value">45°</div>
+              <div class="sun-info-label">Высота солнца</div>
+            </div>
+            <div class="sun-info-item">
+              <div class="sun-info-value">180°</div>
+              <div class="sun-info-label">Азимут</div>
+            </div>
+            <div class="sun-info-item">
+              <div class="sun-info-value">12:30</div>
+              <div class="sun-info-label">Полдень</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Рекомендации по защите -->
+      <div class="card fade-in">
+        <div class="protection-tips">
+          <h3 style="margin: 0 0 24px 0; font-size: 22px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+            🛡️ Рекомендации по защите
+          </h3>
+          <div class="tip-item">
+            <div class="tip-icon">☀️</div>
+            <div class="tip-content">
+              <h4>Солнцезащитный крем</h4>
+              <p>Используйте крем с SPF 15-30. Наносите за 15 минут до выхода и обновляйте каждые 2 часа</p>
+            </div>
+          </div>
+          <div class="tip-item">
+            <div class="tip-icon">👒</div>
+            <div class="tip-content">
+              <h4>Головной убор</h4>
+              <p>Носите шляпу с широкими полями, которая защищает лицо, уши и шею от прямых солнечных лучей</p>
+            </div>
+          </div>
+          <div class="tip-item">
+            <div class="tip-icon">🕶️</div>
+            <div class="tip-content">
+              <h4>Солнцезащитные очки</h4>
+              <p>Выбирайте очки с защитой от УФ-лучей категории 3 или 4 для максимальной защиты глаз</p>
+            </div>
+          </div>
+          <div class="tip-item">
+            <div class="tip-icon">⏰</div>
+            <div class="tip-content">
+              <h4>Время пребывания</h4>
+              <p>Избегайте длительного пребывания на солнце с 10:00 до 16:00, когда УФ-излучение наиболее интенсивно</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Дополнительная информация -->
+      <div class="card fade-in">
+        <h3 style="margin: 0 0 24px 0; font-size: 22px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+          📊 Дополнительная информация
+        </h3>
+        <div class="info-grid">
+          <div class="info-card">
+            <div class="info-label">Максимальный УФ сегодня</div>
+            <div class="info-value" style="color: #f97316;">5</div>
+            <div class="info-description">В 13:00</div>
+          </div>
+          <div class="info-card">
+            <div class="info-label">Время безопасного загара</div>
+            <div class="info-value" style="color: #10b981;">25 мин</div>
+            <div class="info-description">Для светлой кожи</div>
+          </div>
+          <div class="info-card">
+            <div class="info-label">Индекс облачности</div>
+            <div class="info-value" style="color: #60a5fa;">30%</div>
+            <div class="info-description">Слабая облачность</div>
+          </div>
+          <div class="info-card">
+            <div class="info-label">УФ-защита одежды</div>
+            <div class="info-value" style="color: #8b5cf6;">UPF 15+</div>
+            <div class="info-description">Рекомендуется</div>
+          </div>
+        </div>
+
+        <!-- Контейнер для рекомендаций по УФ -->
+        <div id="uv-recommendations"></div>
+    </div>
+    </main>
+  </div>
+
+  <script>
+    // Улучшенная анимация появления элементов при загрузке
+    window.addEventListener('load', function() {
+      const cards = document.querySelectorAll('.fade-in, .slide-in-left, .slide-in-right');
+      cards.forEach((card, index) => {
+        setTimeout(() => {
+          card.style.opacity = '1';
+          card.style.transform = 'translateY(0) translateX(0)';
+        }, index * 200);
+      });
+    });
+
+    // Анимация позиции солнца
+    function updateSunPosition() {
+      const sunDot = document.getElementById('sunDot');
+      const now = new Date();
+      const hour = now.getHours();
+      const minute = now.getMinutes();
+      const timeInHours = hour + minute / 60;
+      
+      // Рассчитываем позицию солнца (упрощённая модель)
+      const sunAngle = ((timeInHours - 6) / 12) * Math.PI; // 6:00 - 18:00
+      const radius = 80; // Радиус от центра
+      const centerX = 100; // Центр по X
+      const centerY = 100; // Центр по Y
+      
+      const x = centerX + radius * Math.cos(sunAngle);
+      const y = centerY - radius * Math.sin(sunAngle);
+      
+      sunDot.style.left = x + 'px';
+      sunDot.style.top = y + 'px';
+      
+      // Обновляем информацию о высоте солнца
+      const sunHeight = Math.max(0, Math.min(90, 90 * Math.sin(sunAngle)));
+      const sunAzimuth = ((timeInHours - 6) / 12) * 180;
+      
+      const heightElement = sunDot.parentElement.nextElementSibling.querySelector('div');
+      const azimuthElement = sunDot.parentElement.nextElementSibling.querySelector('div:last-child');
+      
+      heightElement.innerHTML = `Высота солнца: <strong>${Math.round(sunHeight)}°</strong>`;
+      azimuthElement.innerHTML = `Азимут: <strong>${Math.round(sunAzimuth)}°</strong>`;
+    }
+
+    // Обновляем позицию солнца каждую минуту
+    updateSunPosition();
+    setInterval(updateSunPosition, 60000);
+
+    // Интерактивность для карточек часового прогноза
+    document.querySelectorAll('.hour-card').forEach(card => {
+      card.addEventListener('click', function() {
+        // Убираем выделение у всех карточек
+        document.querySelectorAll('.hour-card').forEach(c => c.classList.remove('selected'));
+        // Добавляем выделение к выбранной карточке
+        this.classList.add('selected');
+        
+        const time = this.querySelector('.hour-time').textContent;
+        const uv = this.querySelector('.hour-uv').textContent;
+        const level = this.querySelector('.hour-level').textContent;
+        
+        showUVDetails(time, uv, level);
+      });
+      
+      // Убираем JavaScript hover-эффекты, так как они конфликтуют с CSS
+      // Hover-эффекты теперь полностью управляются через CSS
+    });
+
+    // Функция для показа детальной информации об УФ-индексе
+    function showUVDetails(time, uv, level) {
+      const details = getUVDetails(parseInt(uv));
+      
+      const modal = document.createElement('div');
+      modal.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0,0,0,0.8);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        animation: fadeIn 0.3s ease-out;
+      `;
+      
+      modal.innerHTML = `
+        <div style="
+          background: var(--card);
+          padding: 24px;
+          border-radius: 16px;
+          max-width: 400px;
+          width: 90%;
+          text-align: center;
+          animation: slideUp 0.3s ease-out;
+        ">
+          <h3 style="margin: 0 0 16px 0; font-size: 20px;">УФ-индекс в ${time}</h3>
+          <div style="font-size: 48px; font-weight: 700; color: ${getUVColor(parseInt(uv))}; margin-bottom: 8px;">${uv}</div>
+          <div style="color: var(--muted); margin-bottom: 16px;">${level}</div>
+          <div style="background: var(--glass); padding: 16px; border-radius: 8px; margin-bottom: 16px;">
+            <div style="font-size: 14px; color: var(--muted); margin-bottom: 8px;">Рекомендации:</div>
+            <div style="font-size: 14px;">${details.recommendation}</div>
+          </div>
+          <button onclick="this.parentElement.parentElement.remove()" style="
+            background: var(--accent);
+            color: #111;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+          ">Закрыть</button>
+        </div>
+      `;
+      
+      // Добавляем CSS анимации
+      const style = document.createElement('style');
+      style.textContent = `
+        @keyframes slideUp {
+          from { transform: translateY(50px); opacity: 0; }
+          to { transform: translateY(0); opacity: 1; }
+        }
+        .hour-card.selected {
+          transform: translateY(-4px) !important;
+          box-shadow: 0 8px 16px rgba(0,0,0,0.2) !important;
+          border: 2px solid var(--accent) !important;
+        }
+      `;
+      document.head.appendChild(style);
+      
+      document.body.appendChild(modal);
+      
+      // Удаляем стили при закрытии модального окна
+      modal.addEventListener('click', function(e) {
+        if (e.target === modal) {
+          modal.remove();
+          style.remove();
+        }
+      });
+    }
+
+    // Функция для получения детальной информации об УФ-индексе
+    function getUVDetails(uv) {
+      const details = {
+        0: { recommendation: 'УФ-излучение отсутствует. Защита не требуется.' },
+        1: { recommendation: 'Очень низкий уровень. Защита не требуется.' },
+        2: { recommendation: 'Низкий уровень. Защита не требуется.' },
+        3: { recommendation: 'Умеренный уровень. Используйте солнцезащитный крем SPF 15-30.' },
+        4: { recommendation: 'Умеренный уровень. Используйте солнцезащитный крем SPF 15-30.' },
+        5: { recommendation: 'Умеренный уровень. Используйте солнцезащитный крем SPF 15-30.' },
+        6: { recommendation: 'Высокий уровень. Используйте солнцезащитный крем SPF 30+ и головной убор.' },
+        7: { recommendation: 'Высокий уровень. Используйте солнцезащитный крем SPF 30+ и головной убор.' },
+        8: { recommendation: 'Очень высокий уровень. Избегайте пребывания на солнце с 10:00 до 16:00.' },
+        9: { recommendation: 'Очень высокий уровень. Избегайте пребывания на солнце с 10:00 до 16:00.' },
+        10: { recommendation: 'Очень высокий уровень. Избегайте пребывания на солнце с 10:00 до 16:00.' },
+        11: { recommendation: 'Экстремальный уровень. Оставайтесь в тени и используйте максимальную защиту.' }
+      };
+      
+      return details[uv] || details[11];
+    }
+
+    // Функция для получения цвета УФ-индекса
+    function getUVColor(uv) {
+      if (uv <= 2) return '#10b981';
+      if (uv <= 5) return '#f59e0b';
+      if (uv <= 7) return '#f97316';
+      if (uv <= 10) return '#ef4444';
+      return '#8b5cf6';
+    }
+
+    // Анимация для шкалы УФ-индекса
+    document.querySelectorAll('.scale-item').forEach((item, index) => {
+      item.addEventListener('mouseenter', function() {
+        this.style.transform = 'scale(1.05)';
+        this.style.transition = 'transform 0.2s ease';
+      });
+      
+      item.addEventListener('mouseleave', function() {
+        this.style.transform = 'scale(1)';
+      });
+    });
+
+    // OpenAI API для получения рекомендаций по УФ
+    async function getUVRecommendations(uvIndex) {
+      try {
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer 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'
+          },
+          body: JSON.stringify({
+            model: 'gpt-3.5-turbo',
+            messages: [{
+              role: 'user',
+              content: `Дай рекомендации по защите от УФ-излучения для индекса ${uvIndex} в Шымкенте. Включи советы по одежде, времени пребывания на солнце, солнцезащитным средствам и здоровью. Максимум 4 пункта, каждый не более 25 слов.`
+            }],
+            max_tokens: 250,
+            temperature: 0.7
+          })
+        });
+        
+        const data = await response.json();
+        return data.choices[0].message.content;
+      } catch (error) {
+        console.error('Ошибка получения рекомендаций по УФ:', error);
+        return 'Используйте солнцезащитный крем и избегайте длительного пребывания на солнце.';
+      }
+    }
+
+    // Функция для отображения рекомендаций по УФ
+    function displayUVRecommendations(recommendations) {
+      const recommendationsContainer = document.getElementById('uv-recommendations');
+      if (recommendationsContainer) {
+        recommendationsContainer.innerHTML = `
+          <div class="card" style="background: linear-gradient(135deg, #fef3c7, #fde68a); border-left: 4px solid #f59e0b; margin-top: 20px;">
+            <h3 style="margin: 0 0 16px 0; font-size: 18px; font-weight: 600; color: #92400e; display: flex; align-items: center; gap: 8px;">
+              ☀️ Рекомендации по УФ-защите
+            </h3>
+            <div style="font-size: 14px; color: #92400e; line-height: 1.6;">
+              ${recommendations.split('\n').filter(line => line.trim()).map(line => 
+                `<div style="margin-bottom: 12px; padding-left: 20px; position: relative;">
+                  <span style="position: absolute; left: 0; top: 8px; width: 8px; height: 8px; background: #f59e0b; border-radius: 50%;"></span>
+                  ${line.trim()}
+                </div>`
+              ).join('')}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // Инициализация анимаций
+    document.addEventListener('DOMContentLoaded', function() {
+      // Устанавливаем начальные стили для анимации
+      document.querySelectorAll('.fade-in').forEach(card => {
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(30px)';
+        card.style.transition = 'opacity 0.8s ease-out, transform 0.8s ease-out';
+      });
+      
+      document.querySelectorAll('.slide-in-left').forEach(card => {
+        card.style.opacity = '0';
+        card.style.transform = 'translateX(-50px)';
+        card.style.transition = 'opacity 0.8s ease-out, transform 0.8s ease-out';
+      });
+      
+      document.querySelectorAll('.slide-in-right').forEach(card => {
+        card.style.opacity = '0';
+        card.style.transform = 'translateX(50px)';
+        card.style.transition = 'opacity 0.8s ease-out, transform 0.8s ease-out';
+      });
+
+      // Загружаем рекомендации по УФ
+      loadUVRecommendations();
+    });
+
+    // Функция загрузки рекомендаций по УФ
+    async function loadUVRecommendations() {
+      try {
+        const currentUV = 4; // Текущий УФ-индекс
+        const recommendations = await getUVRecommendations(currentUV);
+        displayUVRecommendations(recommendations);
+      } catch (error) {
+        console.error('Ошибка загрузки рекомендаций по УФ:', error);
+      }
+    }
+
+    // Модальное окно для скачивания приложения
+    const downloadBtn = document.getElementById('download-btn');
+    const modal = document.createElement('div');
+    modal.id = 'download-modal';
+    modal.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(8px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 10000;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    `;
+
+    modal.innerHTML = `
+      <div style="
+        background: linear-gradient(135deg, rgba(255,255,255,0.95), rgba(255,255,255,0.9));
+        border-radius: 24px;
+        padding: 40px;
+        max-width: 500px;
+        width: 90%;
+        text-align: center;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        border: 1px solid rgba(255,255,255,0.3);
+        backdrop-filter: blur(20px);
+        transform: scale(0.8);
+        transition: transform 0.3s ease;
+        position: relative;
+        overflow: hidden;
+      ">
+        <div style="
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 4px;
+          background: linear-gradient(90deg, #ff7a5a, #ffb86b);
+          border-radius: 24px 24px 0 0;
+        "></div>
+        
+        <div style="
+          font-size: 64px;
+          margin-bottom: 20px;
+          animation: bounce 2s infinite;
+        ">🚀</div>
+        
+        <h2 style="
+          margin: 0 0 16px 0;
+          font-size: 28px;
+          font-weight: 700;
+          color: #1e293b;
+          background: linear-gradient(135deg, #ff7a5a, #ffb86b);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
+        ">Приложение в разработке</h2>
+        
+        <p style="
+          margin: 0 0 24px 0;
+          font-size: 16px;
+          color: #64748b;
+          line-height: 1.6;
+        ">Мы работаем над созданием мобильного приложения для максимального удобства. Скоро вы сможете скачать его в App Store и Google Play!</p>
+        
+        <div style="
+          background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(147, 51, 234, 0.1));
+          border-radius: 16px;
+          padding: 20px;
+          margin: 24px 0;
+          border: 1px solid rgba(59, 130, 246, 0.2);
+        ">
+          <h3 style="
+            margin: 0 0 12px 0;
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e293b;
+          ">🎯 Что вас ждет:</h3>
+          <ul style="
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            text-align: left;
+            color: #64748b;
+            font-size: 14px;
+            line-height: 1.8;
+          ">
+            <li style="margin-bottom: 8px;">📱 Уведомления о погоде</li>
+            <li style="margin-bottom: 8px;">🌡️ Виджеты на главный экран</li>
+            <li style="margin-bottom: 8px;">📍 Геолокация и автообновление</li>
+            <li style="margin-bottom: 8px;">🌙 Темная тема</li>
+            <li>⚡ Быстрая работа офлайн</li>
+          </ul>
+        </div>
+        
+        <div style="display: flex; gap: 12px; justify-content: center; margin-top: 24px;">
+          <button id="notify-btn" style="
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+          ">Уведомить о выходе</button>
+          <button id="close-modal-btn" style="
+            background: transparent;
+            color: #64748b;
+            border: 2px solid #e2e8f0;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+          ">Понятно</button>
+        </div>
+      </div>
+    `;
+
+    // Добавляем CSS анимации
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes bounce {
+        0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+        40% { transform: translateY(-10px); }
+        60% { transform: translateY(-5px); }
+      }
+      
+      #download-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(255, 122, 90, 0.4);
+      }
+      
+      #notify-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4);
+      }
+      
+      #close-modal-btn:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        transform: translateY(-2px);
+      }
+    `;
+    document.head.appendChild(style);
+    document.body.appendChild(modal);
+
+    // Обработчики событий
+    downloadBtn.addEventListener('click', function() {
+      modal.style.display = 'flex';
+      setTimeout(() => {
+        modal.style.opacity = '1';
+        modal.querySelector('div').style.transform = 'scale(1)';
+      }, 10);
+    });
+
+    document.getElementById('close-modal-btn').addEventListener('click', function() {
+      modal.style.opacity = '0';
+      modal.querySelector('div').style.transform = 'scale(0.8)';
+      setTimeout(() => {
+        modal.style.display = 'none';
+      }, 300);
+    });
+
+    document.getElementById('notify-btn').addEventListener('click', function() {
+      // Показываем уведомление о подписке
+      const notification = document.createElement('div');
+      notification.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+        padding: 16px 24px;
+        border-radius: 12px;
+        font-weight: 600;
+        z-index: 10001;
+        box-shadow: 0 8px 25px rgba(16, 185, 129, 0.3);
+        transform: translateX(100%);
+        transition: transform 0.3s ease;
+      `;
+      notification.textContent = '✅ Спасибо! Мы уведомим вас о выходе приложения';
+      document.body.appendChild(notification);
+      
+      setTimeout(() => {
+        notification.style.transform = 'translateX(0)';
+      }, 100);
+      
+      setTimeout(() => {
+        notification.style.transform = 'translateX(100%)';
+        setTimeout(() => notification.remove(), 300);
+      }, 3000);
+      
+      // Закрываем модальное окно
+      modal.style.opacity = '0';
+      modal.querySelector('div').style.transform = 'scale(0.8)';
+      setTimeout(() => {
+        modal.style.display = 'none';
+      }, 300);
+    });
+
+    // Закрытие по клику на фон
+    modal.addEventListener('click', function(e) {
+      if (e.target === modal) {
+        modal.style.opacity = '0';
+        modal.querySelector('div').style.transform = 'scale(0.8)';
+        setTimeout(() => {
+          modal.style.display = 'none';
+        }, 300);
+      }
+    });
+  </script>
+</body>
+</html>
